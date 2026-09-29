@@ -1,0 +1,8 @@
+node_modules/
+public/uploads/
+
+# Runtime data — must NOT be committed so redeploys don't wipe production history
+data/history.json
+data/schedules.json
+data/state.json
+data/settings.json

@@ -1,0 +1,1 @@
+- [PostgreSQL storage migration](postgres-storage.md) — all runtime data (history, state, schedules, settings) lives in `app_data` JSONB table, not JSON files; file-based load/save functions removed.

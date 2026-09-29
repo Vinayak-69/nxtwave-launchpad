@@ -1,0 +1,85 @@
+Make two changes to this project:
+
+FIX THE WEBHOOK BUG in server.js
+
+The current /api/webhook/whapi handler reads req.body.messages and looks for a status field on each message. That's wrong — delivered/read events from Whapi actually arrive under a top-level req.body.statuses array, with this shape:
+
+{ "statuses": [ { "id": "the message id", "status": "delivered" | "read", "viewer_id": "the phone number of the person who read/received it", "recipient_id": "the group id (for group messages)" } ] }
+
+Because of this bug, deliveredCount and readCount have never actually incremented, even though the surrounding plumbing (msgId capture on send, per-run history entries) is already correct.
+
+Replace the ENTIRE existing app.post("/api/webhook/whapi", ...) handler with this version, and add the sumUnique helper function directly above it:
+
+js
+function sumUnique(log, field) {
+  const set = new Set();
+  for (const e of log || []) {
+    for (const v of e[field] || []) set.add(e.groupId + ":" + v);
+  }
+  return set.size;
+}
+
+app.post("/api/webhook/whapi", (req, res) => {
+  const statuses = (req.body && req.body.statuses) || [];
+
+  for (const s of statuses) {
+    const { id, status, viewer_id, recipient_id } = s || {};
+    if (!id || !status) continue;
+    const st = status.toLowerCase();
+    if (st !== "delivered" && st !== "read") continue;
+
+    const viewer = viewer_id || recipient_id;
+    if (!viewer) continue;
+
+    const upgrade = (logEntry, parent, save) => {
+      logEntry.deliveredViewers = logEntry.deliveredViewers || [];
+      logEntry.readViewers = logEntry.readViewers || [];
+
+      let changed = false;
+      if (!logEntry.deliveredViewers.includes(viewer)) {
+        logEntry.deliveredViewers.push(viewer);
+        changed = true;
+      }
+      if (st === "read" && !logEntry.readViewers.includes(viewer)) {
+        logEntry.readViewers.push(viewer);
+        changed = true;
+      }
+
+      if (changed) {
+        parent.deliveredCount = sumUnique(parent.log, "deliveredViewers");
+        parent.readCount = sumUnique(parent.log, "readViewers");
+        save();
+      }
+      return changed;
+    };
+
+    let found = false;
+    for (const hist of history) {
+      if (!hist.log) continue;
+      const he = hist.log.find((e) => e.msgId === id);
+      if (he) { upgrade(he, hist, () => saveHistory()); found = true; break; }
+    }
+    if (!found) {
+      const live = job.log.find((e) => e.msgId === id);
+      if (live) upgrade(live, job, () => saveState(job));
+      else console.log(`[WEBHOOK] Unknown msgId: ${id}`);
+    }
+  }
+
+  res.sendStatus(200);
+});
+ADD A NEW ANALYTICS TAB
+
+Create a new file at public/analytics.html (it will be auto-served since static files are already served from public/). It should:
+
+Fetch data from the existing GET /api/history endpoint (already returns label, startedAt, testOnly, sentCount, deliveredCount, readCount, messagePreview per broadcast — no backend changes needed for this part)
+Exclude entries where testOnly is true
+Show summary cards at the top: total broadcasts, total sent, total delivered, total seen, and average seen rate (readCount / sentCount)
+Show a table below with one row per broadcast: label, date, sent, delivered, seen, and a seen-rate percentage with a small visual bar
+Include a date filter (single date picker) that filters the table and recalculates the summary cards, plus a "clear filter" button
+Auto-refresh every 30 seconds
+Match a dark theme consistent with a console-style dashboard (dark background, card-based stat blocks, muted borders)
+
+Add a nav link to "/analytics.html" from the existing main dashboard page's navigation so it's reachable as its own tab.
+
+After making both changes, remind me to check that the Whapi channel's webhook settings have statuses: PUT enabled (not just POST) — without it, delivered/read events never reach this endpoint regardless of the code fix.

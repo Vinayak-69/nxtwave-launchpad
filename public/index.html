@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Launchpad Broadcast Console</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b23;
+    --panel-border: #262e38;
+    --text: #e6edf3;
+    --dim: #8b98a5;
+    --accent: #3ddc97;
+    --accent-dim: #1f6b4d;
+    --warn: #e3b341;
+    --danger: #f06464;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+  }
+  header .logo {
+    height: 36px;
+    width: auto;
+    border-radius: 6px;
+    filter: hue-rotate(-62deg) saturate(2) brightness(1.4);
+  }
+  header .clock {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .panel h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+  .broadcast-name-input {
+    width: 100%;
+    background: #0a0e14;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    transition: outline 0.1s;
+  }
+  .broadcast-name-input:focus { outline: 1px solid var(--accent); }
+  .broadcast-name-input::placeholder { color: var(--dim); font-weight: 400; }
+
+  .fmt-bar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .fmt-bar button {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--panel-border);
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s;
+    line-height: 1.4;
+  }
+  .fmt-bar button:hover { color: var(--text); border-color: var(--text); }
+  .fmt-bar .hint {
+    font-size: 11px;
+    color: var(--dim);
+    align-self: center;
+    margin-left: 6px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    background: #0a0e14;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding: 14px;
+    resize: vertical;
+  }
+  textarea:focus { outline: 1px solid var(--accent); }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .btns { display: flex; gap: 10px; }
+  button {
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button:not(:disabled):hover { opacity: 0.88; }
+  .btn-primary { background: var(--accent); color: #04140d; }
+  .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .btn-ghost { background: transparent; border-color: var(--panel-border); color: var(--text); }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .stat {
+    background: #0a0e14;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat .num { font-family: var(--mono); font-size: 24px; font-weight: 600; }
+  .stat .label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+  .stat.sent .num { color: var(--accent); }
+  .stat.failed .num { color: var(--danger); }
+  .stat.pending .num { color: var(--warn); }
+
+  .bar-track {
+    height: 8px;
+    background: #0a0e14;
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 16px 0 4px;
+    border: 1px solid var(--panel-border);
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .bar-caption {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .status-line {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+  .status-line b { color: var(--text); }
+  .status-line.idle b { color: var(--dim); }
+  .status-line.running b { color: var(--accent); }
+  .status-line.error b { color: var(--danger); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  th { color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.05em; }
+  td.status-SENT { color: var(--accent); }
+  td.status-FAILED, td.status-ERROR { color: var(--danger); }
+  td.status-PENDING { color: var(--warn); }
+  td.status-SKIPPED { color: var(--dim); }
+  .action-btns { display: flex; gap: 6px; }
+  .btn-retry, .btn-skip {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    padding: 3px 9px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  .btn-retry:not(:disabled):hover, .btn-skip:not(:disabled):hover { opacity: 0.78; }
+  .btn-retry:disabled, .btn-skip:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-retry { background: transparent; border-color: var(--accent); color: var(--accent); }
+  .btn-skip  { background: transparent; border-color: var(--dim);    color: var(--dim); }
+  .pending-badge {
+    display: inline-block;
+    background: rgba(227,179,65,0.15);
+    border: 1px solid rgba(227,179,65,0.4);
+    color: var(--warn);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: help;
+  }
+  .log-scroll { max-height: 340px; overflow-y: auto; }
+  .empty-log { color: var(--dim); font-size: 13px; padding: 20px 0; text-align: center; }
+
+  a.report-link {
+    color: var(--accent);
+    font-size: 12.5px;
+    text-decoration: none;
+    font-family: var(--mono);
+  }
+  a.report-link:hover { text-decoration: underline; }
+
+  .schedule-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .schedule-row label {
+    font-size: 12.5px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  input[type="datetime-local"] {
+    background: #0a0e14;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 7px 10px;
+    color-scheme: dark;
+  }
+  input[type="datetime-local"]:focus { outline: 1px solid var(--accent); }
+  .btn-schedule-test { background: transparent; border-color: var(--panel-border); color: var(--text); }
+  .btn-schedule { background: transparent; border-color: var(--accent); color: var(--accent); }
+  .btn-cancel-sched { background: transparent; border-color: var(--warn); color: var(--warn); font-size: 11px; padding: 3px 9px; border-radius: 5px; transition: border-color .2s, color .2s, background .2s; }
+  .btn-cancel-sched.armed { background: rgba(220,53,69,.15); border-color: #dc3545; color: #dc3545; }
+  @keyframes schedRowFlash { 0%,100%{background:transparent} 30%{background:rgba(82,196,120,.12)} }
+  .sched-row-new td { animation: schedRowFlash 1.4s ease; }
+  /* CSV import */
+  .csv-import-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .btn-import-csv { background: transparent; border: 1px solid var(--panel-border); color: var(--dim); font-size: 12px; padding: 5px 13px; border-radius: 6px; cursor: pointer; transition: border-color .15s, color .15s; white-space: nowrap; }
+  .btn-import-csv:hover { border-color: var(--accent); color: var(--accent); }
+  .csv-sample-link { font-size: 12px; color: var(--dim); text-decoration: underline; white-space: nowrap; }
+  .csv-sample-link:hover { color: var(--accent); }
+  .csv-preview { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
+  .csv-preview-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+  .csv-preview-summary { font-size: 12.5px; color: var(--dim); }
+  .csv-preview-summary b { color: var(--text); }
+  .csv-ptable { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .csv-ptable th { color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: .07em; padding: 6px 8px; border-bottom: 1px solid var(--panel-border); text-align: left; white-space: nowrap; }
+  .csv-ptable td { padding: 8px 8px; border-bottom: 1px solid var(--panel-border); vertical-align: middle; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .csv-ptable tbody tr:last-child td { border-bottom: none; }
+  .csv-row-err td { background: rgba(240,100,100,.05); }
+  .csv-badge-ok { background: rgba(61,220,151,.15); color: var(--accent); font-size: 10px; padding: 2px 7px; border-radius: 4px; font-family: var(--mono); white-space: nowrap; }
+  .csv-badge-err { background: rgba(240,100,100,.15); color: var(--danger); font-size: 10px; padding: 2px 7px; border-radius: 4px; font-family: var(--mono); white-space: nowrap; }
+  .csv-msg-preview { color: var(--dim); font-family: var(--mono); font-size: 11px; }
+  /* Scheduled broadcasts panel */
+  .sched-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .sched-table th { color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: 0.07em; padding: 7px 10px; border-bottom: 1px solid var(--panel-border); text-align: left; white-space: nowrap; }
+  .sched-table td { padding: 10px 10px; border-bottom: 1px solid var(--panel-border); vertical-align: middle; }
+  .sched-table tbody tr:last-child td { border-bottom: none; }
+  .sched-name { font-weight: 500; color: var(--text); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sched-name small { display: block; font-size: 10.5px; font-weight: 400; color: var(--dim); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; font-family: var(--mono); }
+  .sched-datetime { font-family: var(--mono); font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+  .sched-countdown { font-family: var(--mono); font-size: 12px; color: var(--warn); white-space: nowrap; }
+
+  /* Past broadcasts history panel */
+  .history-empty { color: var(--dim); font-size: 13px; padding: 16px 0; text-align: center; }
+  .btn-resend {
+    background: transparent; border: 1px solid var(--panel-border); border-radius: 5px;
+    color: var(--dim); font-size: 11px; padding: 3px 8px; cursor: pointer;
+    transition: border-color .15s, color .15s; white-space: nowrap;
+  }
+  .btn-resend:hover { border-color: var(--accent); color: var(--accent); }
+  .history-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .history-table th { color: var(--dim); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: 0.07em; padding: 7px 10px; border-bottom: 1px solid var(--panel-border); text-align: left; white-space: nowrap; }
+  .history-table td { padding: 10px 10px; border-bottom: 1px solid var(--panel-border); vertical-align: middle; }
+  .history-table tbody tr:last-child td { border-bottom: none; }
+  .history-table tbody tr:hover td { background: rgba(255,255,255,0.025); cursor: pointer; }
+  .ht-name { font-weight: 500; color: var(--text); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ht-name small { display: block; font-size: 10.5px; font-weight: 400; color: var(--dim); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; font-family: var(--mono); }
+  .ht-stat { font-family: var(--mono); }
+  .ht-stat .ht-n { font-size: 13px; font-weight: 600; }
+  .ht-stat .ht-pct { font-size: 10.5px; color: var(--dim); margin-left: 4px; }
+  .ht-sent .ht-n { color: var(--accent); }
+  .ht-delivered .ht-n { color: #7dd3fc; }
+  .ht-read .ht-n { color: #a78bfa; }
+  .ht-failed-nonzero .ht-n { color: var(--danger); }
+  .ht-failed-zero .ht-n { color: var(--dim); }
+  .ht-dur { font-family: var(--mono); font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+  .ht-date { font-family: var(--mono); font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+  td.status-DELIVERED { color: #7dd3fc; }
+  td.status-READ { color: #a78bfa; }
+  .badge { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 4px; }
+  .badge-test { background: rgba(139,152,165,0.15); border: 1px solid rgba(139,152,165,0.3); color: var(--dim); }
+  .badge-all  { background: rgba(61,220,151,0.12); border: 1px solid rgba(61,220,151,0.3); color: var(--accent); }
+  .log-viewing-banner { font-size: 12px; color: var(--dim); font-family: var(--mono); margin-bottom: 10px; display: none; }
+  .log-viewing-banner a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .log-viewing-banner a:hover { text-decoration: underline; }
+
+  .banner {
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .banner.show { display: block; }
+  .banner.ok   { background: rgba(61,220,151,0.1);  border: 1px solid rgba(61,220,151,0.35);  color: var(--accent); }
+  .banner.warn { background: rgba(227,179,65,0.1); border: 1px solid rgba(227,179,65,0.35); color: var(--warn); }
+  .banner.err  { background: rgba(240,100,100,0.1); border: 1px solid rgba(240,100,100,0.35); color: var(--danger); }
+  /* Settings panel */
+  .settings-section { margin-bottom: 4px; }
+  .settings-label { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .settings-hint  { font-size: 11.5px; color: var(--dim); margin-bottom: 8px; line-height: 1.5; }
+  .settings-row   { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .settings-input { flex: 1; min-width: 240px; background: #0a0e14; border: 1px solid var(--panel-border); border-radius: 6px; color: var(--text); font-family: var(--mono); font-size: 12px; padding: 7px 10px; }
+  .settings-input:focus { outline: 1px solid var(--accent); }
+  .settings-status { font-size: 12px; margin-top: 6px; font-family: var(--mono); }
+  .settings-status.ok  { color: var(--accent); }
+  .settings-status.err { color: var(--danger); }
+  /* Send-to toggle */
+  .sendto-row  { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .sendto-label { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+  .sendto-btns { display: flex; gap: 0; border: 1px solid var(--panel-border); border-radius: 7px; overflow: hidden; }
+  .sendto-btn  { background: transparent; border: none; border-radius: 0; color: var(--dim); font-size: 12.5px; padding: 6px 14px; cursor: pointer; transition: background .15s, color .15s; font-weight: 500; }
+  .sendto-btn:not(:last-child) { border-right: 1px solid var(--panel-border); }
+  .sendto-btn.active  { background: rgba(61,220,151,.12); color: var(--accent); }
+  .sendto-btn:hover:not(.active) { background: rgba(255,255,255,.04); color: var(--text); }
+  /* Discord log row */
+  .discord-log-row td { background: rgba(88,101,242,.06); }
+  .discord-log-row td:first-child::before { content: "💬 "; }
+
+  /* Image upload */
+  .img-upload-row { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .img-upload-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: transparent; border: 1px dashed var(--panel-border); border-radius: 7px; color: var(--dim); font-size: 12.5px; cursor: pointer; transition: border-color .15s, color .15s; }
+  .img-upload-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .img-upload-btn input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .img-preview-wrap { position: relative; display: inline-block; }
+  .img-preview { max-height: 100px; max-width: 200px; border-radius: 7px; border: 1px solid var(--panel-border); object-fit: cover; display: block; }
+  .img-clear-btn { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--danger); border: none; color: #fff; font-size: 11px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .img-label { font-size: 11.5px; color: var(--dim); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/logo-transparent.png" alt="NxtWave Launchpad" class="logo">
+    <div style="display:flex;align-items:center;gap:18px">
+      <a href="/analytics.html" style="color:var(--accent);font-size:13px;font-weight:600;text-decoration:none;opacity:.85;transition:opacity .15s" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity='.85'">📊 Analytics</a>
+      <div class="clock" id="clock"></div>
+    </div>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="panel" id="settingsPanel">
+    <h2 style="cursor:pointer;user-select:none" id="settingsToggle">⚙ Settings <span id="settingsChevron" style="font-size:9px">▼</span></h2>
+    <div id="settingsBody" style="display:none">
+      <div class="settings-section">
+        <div class="settings-label">💬 Discord webhook URL</div>
+        <div class="settings-hint">
+          To get a webhook URL: open Discord → right-click your channel → <b>Edit Channel</b> → <b>Integrations</b> → <b>Webhooks</b> → <b>New Webhook</b> → <b>Copy Webhook URL</b>, then paste it below.
+        </div>
+        <div class="settings-row">
+          <input type="text" id="discordWebhookInput" class="settings-input" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" />
+          <button class="btn-ghost" id="saveDiscordBtn" style="font-size:13px;padding:7px 14px">Save</button>
+          <button class="btn-danger" id="clearDiscordBtn" style="font-size:13px;padding:7px 14px;display:none">Remove</button>
+        </div>
+        <div id="discordSettingsStatus" class="settings-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Compose</h2>
+    <input type="text" id="broadcastLabel" class="broadcast-name-input" placeholder="Broadcast name (optional — auto-filled if blank)" maxlength="80" />
+    <div class="fmt-bar">
+      <button type="button" data-wrap="*" title="Bold — *text*"><b>B</b></button>
+      <button type="button" data-wrap="_" title="Italic — _text_"><i>I</i></button>
+      <button type="button" data-wrap="~" title="Strikethrough — ~text~"><s>S</s></button>
+      <button type="button" data-wrap="```" title="Monospace — ```text```"><span>&#96;&#96;&#96;</span></button>
+      <span class="hint">Select text, then click a button to format</span>
+    </div>
+    <textarea id="message" placeholder="Write the message to broadcast..."></textarea>
+    <div class="row">
+      <div style="font-size:12.5px;color:var(--dim)">
+        Test sends only to the <b style="color:var(--text)">Whapi Testing</b> group. "Send to all" reaches every college group — <span id="groupCountLabel">~90</span> groups.
+      </div>
+      <div class="btns">
+        <button class="btn-ghost" id="resumeBtn" style="display:none">Resume last run</button>
+        <button class="btn-danger" id="stopBtn" style="display:none">Stop after current</button>
+        <button class="btn-ghost" id="testBtn">Send test</button>
+        <button class="btn-primary" id="sendAllBtn">Send to all groups</button>
+      </div>
+    </div>
+    <div class="schedule-row">
+      <label for="scheduleAt">⏰ Schedule for:</label>
+      <input type="datetime-local" id="scheduleAt" />
+      <button class="btn-schedule-test" id="scheduleTestBtn">Schedule test</button>
+      <button class="btn-schedule" id="scheduleBtn">Schedule broadcast</button>
+    </div>
+    <div class="img-upload-row">
+      <label class="img-upload-btn" id="imgUploadBtn" title="Attach an image (sent as image+caption)">
+        📎 Attach image
+        <input type="file" id="imgFileInput" accept="image/*" />
+      </label>
+      <div class="img-preview-wrap" id="imgPreviewWrap" style="display:none">
+        <img class="img-preview" id="imgPreview" src="" alt="preview" />
+        <button class="img-clear-btn" id="imgClearBtn" title="Remove image">✕</button>
+        <div class="img-label" id="imgLabel"></div>
+      </div>
+    </div>
+    <div class="sendto-row" id="sendtoRow">
+      <span class="sendto-label">Send to:</span>
+      <div class="sendto-btns">
+        <button class="sendto-btn active" data-target="whatsapp">📱 WhatsApp</button>
+        <button class="sendto-btn" data-target="discord">💬 Discord</button>
+        <button class="sendto-btn" data-target="both">Both</button>
+      </div>
+    </div>
+    <div class="csv-import-row">
+      <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" style="display:none" />
+      <button class="btn-import-csv" id="importCsvBtn">📂 Import CSV</button>
+      <a href="/sample-schedule.csv" download class="csv-sample-link">Download sample CSV</a>
+    </div>
+    <div id="csvPreview" class="csv-preview" style="display:none">
+      <div class="csv-preview-header">
+        <span class="csv-preview-summary" id="csvPreviewSummary"></span>
+        <button class="btn-schedule" id="csvScheduleAllBtn" style="display:none">Schedule all valid</button>
+      </div>
+      <div id="csvPreviewTable"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="scheduledPanel" style="display:none">
+    <h2>Scheduled broadcasts</h2>
+    <div id="scheduledList"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Progress</h2>
+    <div class="status-line idle" id="statusLine">Status: <b>idle</b></div>
+    <div class="status-line" id="discordStatusLine" style="display:none;margin-top:4px"></div>
+    <div class="stats">
+      <div class="stat"><div class="num" id="totalNum">0</div><div class="label">Total groups</div></div>
+      <div class="stat sent"><div class="num" id="sentNum">0</div><div class="label">Sent</div></div>
+      <div class="stat failed"><div class="num" id="failedNum">0</div><div class="label">Failed</div></div>
+      <div class="stat pending"><div class="num" id="pendingNum">0</div><div class="label">Remaining</div></div>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+    <div class="bar-caption"><span id="barCaption">0 / 0</span><a class="report-link" id="reportLink" href="/api/report.csv" download>Download report (CSV)</a></div>
+  </div>
+
+  <div class="panel">
+    <h2>Send log</h2>
+    <div class="log-viewing-banner" id="logViewingBanner">
+      Viewing past run — <a id="backToCurrentBtn">← Back to current run</a>
+    </div>
+    <div class="log-scroll">
+      <table>
+        <thead><tr><th>Group</th><th>Status</th><th>Time</th><th></th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="empty-log" id="emptyLog">No messages sent yet.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="historyPanel" style="display:none">
+    <h2>Past broadcasts</h2>
+    <div id="historyList"><div class="history-empty">No completed broadcasts yet.</div></div>
+  </div>
+</div>
+
+<script>
+const messageEl = document.getElementById("message");
+const labelEl = document.getElementById("broadcastLabel");
+const testBtn = document.getElementById("testBtn");
+const sendAllBtn = document.getElementById("sendAllBtn");
+const stopBtn = document.getElementById("stopBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+const scheduleTestBtn = document.getElementById("scheduleTestBtn");
+const scheduleBtn = document.getElementById("scheduleBtn");
+const scheduleAtEl = document.getElementById("scheduleAt");
+const banner = document.getElementById("banner");
+
+// ---- Image attachment state ----
+let currentImageFilename = null;
+
+document.getElementById("imgFileInput").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("image", file);
+  const res = await fetch("/api/upload-image", { method: "POST", body: fd });
+  const data = await res.json();
+  if (!res.ok) { alert(data.error || "Upload failed."); ev.target.value = ""; return; }
+  currentImageFilename = data.filename;
+  document.getElementById("imgPreview").src = data.url;
+  document.getElementById("imgLabel").textContent = file.name;
+  document.getElementById("imgPreviewWrap").style.display = "";
+  ev.target.value = "";
+});
+
+document.getElementById("imgClearBtn").addEventListener("click", async () => {
+  if (currentImageFilename) {
+    await fetch(`/api/upload-image/${encodeURIComponent(currentImageFilename)}`, { method: "DELETE" });
+    currentImageFilename = null;
+  }
+  document.getElementById("imgPreview").src = "";
+  document.getElementById("imgLabel").textContent = "";
+  document.getElementById("imgPreviewWrap").style.display = "none";
+});
+
+// ---- Send-to state ----
+let currentSendTo = "whatsapp";
+
+function setSendTo(target) {
+  currentSendTo = target;
+  document.querySelectorAll(".sendto-btn").forEach((b) => b.classList.toggle("active", b.dataset.target === target));
+}
+
+document.getElementById("sendtoRow").addEventListener("click", (ev) => {
+  const btn = ev.target.closest(".sendto-btn");
+  if (btn) setSendTo(btn.dataset.target);
+});
+
+// ---- Settings panel ----
+document.getElementById("settingsToggle").addEventListener("click", () => {
+  const body = document.getElementById("settingsBody");
+  const chevron = document.getElementById("settingsChevron");
+  const open = body.style.display === "none";
+  body.style.display = open ? "" : "none";
+  chevron.textContent = open ? "▲" : "▼";
+});
+
+async function loadDiscordSettings() {
+  try {
+    const res = await fetch("/api/settings");
+    const data = await res.json();
+    const statusEl = document.getElementById("discordSettingsStatus");
+    const clearBtn = document.getElementById("clearDiscordBtn");
+    const input = document.getElementById("discordWebhookInput");
+    if (data.hasDiscordWebhook) {
+      input.placeholder = data.discordWebhookMasked;
+      statusEl.className = "settings-status ok";
+      statusEl.textContent = "✓ Discord webhook configured";
+      clearBtn.style.display = "";
+      document.getElementById("sendtoRow").style.display = "";
+    } else {
+      statusEl.textContent = "";
+      clearBtn.style.display = "none";
+    }
+  } catch (e) {}
+}
+
+document.getElementById("saveDiscordBtn").addEventListener("click", async () => {
+  const input = document.getElementById("discordWebhookInput");
+  const statusEl = document.getElementById("discordSettingsStatus");
+  const url = input.value.trim();
+  statusEl.textContent = "Saving…";
+  statusEl.className = "settings-status";
+  const res = await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ discordWebhookUrl: url }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    statusEl.className = "settings-status err";
+    statusEl.textContent = "✗ " + (data.error || "Could not save.");
+  } else {
+    input.value = "";
+    loadDiscordSettings();
+  }
+});
+
+document.getElementById("clearDiscordBtn").addEventListener("click", async () => {
+  const statusEl = document.getElementById("discordSettingsStatus");
+  const res = await fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ discordWebhookUrl: "" }),
+  });
+  if (res.ok) {
+    document.getElementById("discordWebhookInput").placeholder = "https://discord.com/api/webhooks/…";
+    setSendTo("whatsapp");
+    loadDiscordSettings();
+  } else {
+    statusEl.className = "settings-status err";
+    statusEl.textContent = "✗ Could not remove webhook.";
+  }
+});
+
+loadDiscordSettings();
+
+function showBanner(text, type) {
+  banner.textContent = text;
+  banner.className = "banner show " + type;
+}
+function hideBanner() {
+  banner.className = "banner";
+}
+
+function fmtTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleTimeString();
+}
+
+function render(job) {
+  const total = job.total || 0;
+  const sent = job.sentCount || 0;
+  const failed = job.failedCount || 0;
+  const done = job.log.length;
+  const pending = Math.max(total - done, 0);
+
+  document.getElementById("totalNum").textContent = total;
+  document.getElementById("sentNum").textContent = sent;
+  document.getElementById("failedNum").textContent = failed;
+  document.getElementById("pendingNum").textContent = pending;
+
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById("barFill").style.width = pct + "%";
+  document.getElementById("barCaption").textContent = `${done} / ${total} (${pct}%)`;
+
+  const statusLine = document.getElementById("statusLine");
+  if (job.running) {
+    statusLine.className = "status-line running";
+    const resumeNote = job.autoResumed ? " — ⟳ auto-resumed after restart" : "";
+    statusLine.innerHTML = `Status: <b>running</b>${resumeNote} — started ${fmtTime(job.startedAt)}`;
+  } else if (job.autoResumed && job.finishedAt && total > 0) {
+    statusLine.className = failed > 0 ? "status-line error" : "status-line idle";
+    statusLine.innerHTML = `Status: <b>${failed > 0 ? "completed with failures" : "completed"}</b> — ⟳ auto-resumed after restart, finished ${fmtTime(job.finishedAt)}`;
+  } else if (job.stopRequested && done < total && done > 0) {
+    statusLine.className = "status-line error";
+    statusLine.innerHTML = `Status: <b>stopped</b> — ${done}/${total} sent, stopped early`;
+  } else if (job.finishedAt && total > 0) {
+    statusLine.className = failed > 0 ? "status-line error" : "status-line idle";
+    statusLine.innerHTML = `Status: <b>${failed > 0 ? "completed with failures" : "completed"}</b> — finished ${fmtTime(job.finishedAt)}`;
+  } else if (job.finishedAt && job.sendTo === "discord" && job.discordSent != null) {
+    // Discord-only run — total is 0 so the normal check above doesn't fire
+    statusLine.className = job.discordSent ? "status-line idle" : "status-line error";
+    statusLine.innerHTML = `Status: <b>${job.discordSent ? "completed" : "completed with failures"}</b> — Discord-only, finished ${fmtTime(job.finishedAt)}`;
+  } else {
+    statusLine.className = "status-line idle";
+    statusLine.innerHTML = "Status: <b>idle</b>";
+  }
+
+  // Discord status line in Progress panel
+  const dLine = document.getElementById("discordStatusLine");
+  const hasDiscord = job.sendTo === "discord" || job.sendTo === "both";
+  if (hasDiscord) {
+    dLine.style.display = "";
+    if (job.discordSent === true)       dLine.innerHTML = `💬 Discord: <b style="color:var(--accent)">✓ sent</b>`;
+    else if (job.discordSent === false) dLine.innerHTML = `💬 Discord: <b style="color:var(--danger)">✗ failed</b>`;
+    else                                dLine.innerHTML = `💬 Discord: <b>pending…</b>`;
+  } else {
+    dLine.style.display = "none";
+  }
+
+  testBtn.disabled = job.running;
+  sendAllBtn.disabled = job.running;
+  scheduleTestBtn.disabled = job.running;
+  scheduleBtn.disabled = job.running;
+  stopBtn.style.display = job.running ? "inline-block" : "none";
+  resumeBtn.style.display = !job.running && done > 0 && done < total ? "inline-block" : "none";
+
+  if (!job.running && job.message && !messageEl.value) {
+    messageEl.value = job.message;
+  }
+  if (!job.running && job.label && !labelEl.value) {
+    labelEl.value = job.label;
+  }
+}
+
+async function startSend(testOnly) {
+  hideBanner();
+  const message = messageEl.value.trim();
+  if (!message) {
+    showBanner("Write a message before sending.", "warn");
+    return;
+  }
+  const label = labelEl.value.trim();
+  const res = await fetch("/api/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, testOnly, label, sendTo: currentSendTo, imageFilename: currentImageFilename }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    showBanner(data.error || "Could not start the send.", "err");
+  }
+}
+
+// Formatting toolbar — wraps selected text with WhatsApp syntax
+document.querySelector(".fmt-bar").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-wrap]");
+  if (!btn) return;
+  const wrap = btn.dataset.wrap;
+  const el = messageEl;
+  const start = el.selectionStart;
+  const end   = el.selectionEnd;
+  const sel   = el.value.slice(start, end);
+  const replacement = wrap + (sel || "text") + wrap;
+  el.setRangeText(replacement, start, end, "select");
+  el.focus();
+  // Keep the inner text selected so the user can see what was wrapped
+  el.selectionStart = start + wrap.length;
+  el.selectionEnd   = start + wrap.length + (sel || "text").length;
+});
+
+async function scheduleSend(testOnly) {
+  hideBanner();
+  const message = messageEl.value.trim();
+  if (!message) { showBanner("Write a message before scheduling.", "warn"); return; }
+  const scheduledAt = scheduleAtEl.value;
+  if (!scheduledAt) { showBanner("Pick a date and time for the broadcast.", "warn"); return; }
+  const label = labelEl.value.trim();
+  const res = await fetch("/api/schedule", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, testOnly, scheduledAt: new Date(scheduledAt).toISOString(), label, sendTo: currentSendTo, imageFilename: currentImageFilename }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    showBanner(data.error || "Could not schedule the broadcast.", "err");
+  } else {
+    scheduleAtEl.value = "";
+    const fireDate = new Date(data.fireAt);
+    const when = fireDate.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    showBanner(`✓ Scheduled for ${when}. See the Scheduled Broadcasts panel below.`, "ok");
+    fetchSchedules(data.id);
+  }
+}
+
+scheduleTestBtn.addEventListener("click", () => scheduleSend(true));
+scheduleBtn.addEventListener("click", () => scheduleSend(false));
+
+// ---- CSV import ----
+document.getElementById("importCsvBtn").addEventListener("click", () => {
+  document.getElementById("csvFileInput").click();
+});
+
+// Parse RFC-4180 CSV (or TSV) into array-of-arrays.
+function parseCsvText(text) {
+  const firstLine = text.split(/\r?\n/)[0] || "";
+  const delim = firstLine.split("\t").length > firstLine.split(",").length ? "\t" : ",";
+  const rows = [];
+  let field = "", row = [], inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], nx = text[i + 1];
+    if (inQ) {
+      if (ch === '"' && nx === '"') { field += '"'; i++; }
+      else if (ch === '"') { inQ = false; }
+      else { field += ch; }
+    } else {
+      if (ch === '"') { inQ = true; }
+      else if (ch === delim) { row.push(field); field = ""; }
+      else if (ch === "\r" && nx === "\n") { row.push(field); field = ""; rows.push(row); row = []; i++; }
+      else if (ch === "\n") { row.push(field); field = ""; rows.push(row); row = []; }
+      else { field += ch; }
+    }
+  }
+  row.push(field);
+  if (row.some(f => f.trim())) rows.push(row);
+  return { rows, delim };
+}
+
+// Parse "DD/MM/YYYY" + "HH:MM AM/PM" or "HH:MM" → Date (local TZ)
+function parseCsvDateTime(dateStr, timeStr) {
+  const dm = (dateStr || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!dm) return null;
+  const [, dd, mm, yyyy] = dm;
+  const ts = (timeStr || "").trim();
+  let h, min;
+  const ap = ts.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ap) {
+    h = parseInt(ap[1]); min = parseInt(ap[2]);
+    if (ap[3].toUpperCase() === "AM" && h === 12) h = 0;
+    if (ap[3].toUpperCase() === "PM" && h !== 12) h += 12;
+  } else {
+    const h24 = ts.match(/^(\d{1,2}):(\d{2})$/);
+    if (!h24) return null;
+    h = parseInt(h24[1]); min = parseInt(h24[2]);
+  }
+  const d = new Date(+yyyy, +mm - 1, +dd, h, min, 0, 0);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+let _csvParsedRows = []; // holds {label, date, time, message, fireAt, error} for import
+
+document.getElementById("csvFileInput").addEventListener("change", function () {
+  const file = this.files[0];
+  if (!file) return;
+  this.value = ""; // reset so same file can be re-picked
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const text = ev.target.result;
+    const { rows } = parseCsvText(text);
+    if (rows.length < 2) {
+      showBanner("CSV appears empty or has no data rows.", "warn"); return;
+    }
+
+    // Detect columns from header row
+    const header = rows[0].map(h => h.trim().toLowerCase());
+    const hasLabel = header.includes("label");
+    const iLabel   = hasLabel ? header.indexOf("label")   : -1;
+    const iDate    = hasLabel ? header.indexOf("date")    : 0;
+    const iTime    = hasLabel ? header.indexOf("time")    : 1;
+    const iMsg     = hasLabel ? header.indexOf("message") : 2;
+
+    const now = new Date();
+    _csvParsedRows = rows.slice(1).map((cols, idx) => {
+      const label   = iLabel  >= 0 ? (cols[iLabel]  || "").trim() : "";
+      const dateStr = iDate   >= 0 ? (cols[iDate]   || "").trim() : "";
+      const timeStr = iTime   >= 0 ? (cols[iTime]   || "").trim() : "";
+      const message = iMsg    >= 0 ? (cols[iMsg]    || "").trim() : "";
+
+      if (!message) return { label, dateStr, timeStr, message, fireAt: null, error: "Message is empty" };
+      const d = parseCsvDateTime(dateStr, timeStr);
+      if (!d)      return { label, dateStr, timeStr, message, fireAt: null, error: `Cannot parse date/time: "${dateStr} ${timeStr}"` };
+      if (d <= now) return { label, dateStr, timeStr, message, fireAt: d.toISOString(), error: "Time is in the past" };
+      return { label, dateStr, timeStr, message, fireAt: d.toISOString(), error: null };
+    }).filter(r => r.message || r.error); // drop blank trailing rows
+
+    renderCsvPreview(_csvParsedRows);
+  };
+  reader.readAsText(file, "utf-8");
+});
+
+function renderCsvPreview(rows) {
+  const preview = document.getElementById("csvPreview");
+  const summaryEl = document.getElementById("csvPreviewSummary");
+  const tableEl = document.getElementById("csvPreviewTable");
+  const schedBtn = document.getElementById("csvScheduleAllBtn");
+
+  const valid = rows.filter(r => !r.error).length;
+  const invalid = rows.length - valid;
+  summaryEl.innerHTML = `<b>${rows.length}</b> row${rows.length !== 1 ? "s" : ""} found — ` +
+    `<b style="color:var(--accent)">${valid} valid</b>` +
+    (invalid ? `, <b style="color:var(--danger)">${invalid} with errors</b>` : "");
+  schedBtn.style.display = valid > 0 ? "" : "none";
+
+  tableEl.innerHTML = `
+    <table class="csv-ptable">
+      <thead><tr><th>#</th><th>Label</th><th>Date &amp; time</th><th>Message preview</th><th>Status</th></tr></thead>
+      <tbody>
+        ${rows.map((r, i) => {
+          const when = r.fireAt ? new Date(r.fireAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : `${r.dateStr} ${r.timeStr}`;
+          const msgSnip = escHtml((r.message || "").slice(0, 55)) + (r.message && r.message.length > 55 ? "…" : "");
+          const badge = r.error
+            ? `<span class="csv-badge-err">⚠ ${escHtml(r.error)}</span>`
+            : `<span class="csv-badge-ok">✓ valid</span>`;
+          return `<tr class="${r.error ? "csv-row-err" : ""}">
+            <td style="color:var(--dim);font-family:var(--mono)">${i + 1}</td>
+            <td>${escHtml(r.label || "—")}</td>
+            <td style="font-family:var(--mono);font-size:11px;white-space:nowrap">${escHtml(when)}</td>
+            <td class="csv-msg-preview">${msgSnip}</td>
+            <td>${badge}</td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>`;
+  preview.style.display = "";
+}
+
+document.getElementById("csvScheduleAllBtn").addEventListener("click", async () => {
+  const validRows = _csvParsedRows.filter(r => !r.error);
+  if (!validRows.length) return;
+  const btn = document.getElementById("csvScheduleAllBtn");
+  btn.disabled = true;
+  btn.textContent = "Scheduling…";
+
+  const res = await fetch("/api/schedule-bulk", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ entries: validRows.map(r => ({ label: r.label, message: r.message, fireAt: r.fireAt })) }),
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = "Schedule all valid";
+
+  if (!res.ok) {
+    showBanner(data.error || "Bulk scheduling failed.", "err");
+    return;
+  }
+
+  // Merge server-side per-row errors back into preview
+  let si = 0;
+  _csvParsedRows = _csvParsedRows.map(r => {
+    if (r.error) return r;
+    const result = data.results[si++];
+    return result.ok ? { ...r, _done: true } : { ...r, error: result.error };
+  });
+
+  const skipped = data.skipped;
+  if (skipped > 0) {
+    // Re-render with updated errors
+    renderCsvPreview(_csvParsedRows);
+    showBanner(`${data.scheduled} broadcast${data.scheduled !== 1 ? "s" : ""} scheduled. ${skipped} skipped — see errors in the table below.`, "warn");
+  } else {
+    showBanner(`✓ ${data.scheduled} broadcast${data.scheduled !== 1 ? "s" : ""} scheduled. See the Scheduled Broadcasts panel below.`, "ok");
+    document.getElementById("csvPreview").style.display = "none";
+    _csvParsedRows = [];
+  }
+  fetchSchedules();
+  const panel = document.getElementById("scheduledPanel");
+  if (panel && panel.style.display !== "none") panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+// Cancel a specific queued schedule (event delegation on the scheduled panel)
+const _cancelArmTimers = {};
+document.getElementById("scheduledList").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest(".btn-cancel-sched");
+  if (!btn) return;
+  const id = btn.dataset.schedId;
+
+  // Two-stage confirm: first click arms the button; second click within 3 s fires the cancel.
+  if (!btn.classList.contains("armed")) {
+    btn.classList.add("armed");
+    btn.textContent = "Confirm?";
+    clearTimeout(_cancelArmTimers[id]);
+    _cancelArmTimers[id] = setTimeout(() => {
+      btn.classList.remove("armed");
+      btn.textContent = "Cancel";
+    }, 3000);
+    return;
+  }
+
+  // Second click — confirmed.
+  clearTimeout(_cancelArmTimers[id]);
+  btn.disabled = true;
+  hideBanner();
+  const res = await fetch("/api/cancel-schedule", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    showBanner(data.error || "Could not cancel the schedule.", "err");
+    btn.disabled = false;
+    btn.classList.remove("armed");
+    btn.textContent = "Cancel";
+  } else {
+    fetchSchedules();
+  }
+});
+
+testBtn.addEventListener("click", () => startSend(true));
+
+let groupCount = null;
+fetch("/api/groups")
+  .then((r) => r.json())
+  .then((groups) => {
+    groupCount = groups.length - 1; // exclude the test group from the "all" count
+    document.getElementById("groupCountLabel").textContent = groupCount;
+  })
+  .catch(() => {});
+
+sendAllBtn.addEventListener("click", () => {
+  const message = messageEl.value.trim();
+  if (!message) {
+    showBanner("Write a message before sending.", "warn");
+    return;
+  }
+  const total = groupCount ?? "all";
+  const confirmed = window.confirm(
+    `This will send to every college group (${total} groups). Have you already sent a test and checked it looks right? Click OK to proceed.`
+  );
+  if (confirmed) startSend(false);
+});
+
+stopBtn.addEventListener("click", async () => {
+  await fetch("/api/stop", { method: "POST" });
+});
+
+resumeBtn.addEventListener("click", async () => {
+  hideBanner();
+  const res = await fetch("/api/resume", { method: "POST" });
+  const data = await res.json();
+  if (!res.ok) showBanner(data.error || "Could not resume.", "err");
+});
+
+document.getElementById("logBody").addEventListener("click", async (ev) => {
+  const retryBtn = ev.target.closest(".btn-retry");
+  const skipBtn  = ev.target.closest(".btn-skip");
+  if (!retryBtn && !skipBtn) return;
+
+  const btn = retryBtn || skipBtn;
+  const groupId   = btn.dataset.groupId;
+  const groupName = btn.dataset.groupName;
+  const action    = retryBtn ? "retry" : "skip";
+
+  // Disable both buttons for this row while the request is in flight
+  const row = btn.closest("tr");
+  row.querySelectorAll("button").forEach((b) => (b.disabled = true));
+
+  hideBanner();
+  const res  = await fetch(`/api/${action}/${encodeURIComponent(groupId)}`, { method: "POST" });
+  const data = await res.json();
+  if (!res.ok) {
+    showBanner(data.error || `Could not ${action} "${groupName}".`, "err");
+    row.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  }
+  // The next poll cycle will re-render the table with the updated status
+});
+
+// ---- Broadcast history ----
+let viewingHistoryId = null;
+let historyRuns = [];
+
+function resendBroadcast(id) {
+  const r = historyRuns.find(h => h.id === id);
+  if (!r) return;
+  // Populate compose panel
+  labelEl.value = r.label || "";
+  messageEl.value = r.message || "";
+  setSendTo(r.sendTo || "whatsapp");
+  // Clear any current image (old image file may no longer exist)
+  if (currentImageFilename) {
+    fetch(`/api/upload-image/${encodeURIComponent(currentImageFilename)}`, { method: "DELETE" }).catch(() => {});
+    currentImageFilename = null;
+  }
+  const prev = document.getElementById("imagePreviewWrap");
+  if (prev) prev.remove();
+  // Scroll compose into view and focus
+  document.getElementById("message").scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("message").focus();
+}
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString();
+}
+
+function renderLogRows(log, showActions) {
+  const logBody = document.getElementById("logBody");
+  const emptyLog = document.getElementById("emptyLog");
+  if (!log || log.length === 0) {
+    logBody.innerHTML = "";
+    emptyLog.style.display = "block";
+  } else {
+    emptyLog.style.display = "none";
+    logBody.innerHTML = log.slice().reverse().map((e) => {
+      let statusCell, actionCell = `<td></td>`;
+      if (showActions && e.status === "PENDING") {
+        statusCell = `<td class="status-PENDING"><span class="pending-badge" title="Send status unknown — server may have crashed before this message was delivered">PENDING ⚠</span></td>`;
+        actionCell = `<td><div class="action-btns">
+          <button class="btn-retry" data-group-id="${e.groupId}" data-group-name="${e.name.replace(/"/g,'&quot;')}">Retry</button>
+          <button class="btn-skip"  data-group-id="${e.groupId}" data-group-name="${e.name.replace(/"/g,'&quot;')}">Skip</button>
+        </div></td>`;
+      } else if (e.status === "READ") {
+        statusCell = `<td class="status-READ" title="Message read by recipient">READ 👁</td>`;
+      } else if (e.status === "DELIVERED") {
+        statusCell = `<td class="status-DELIVERED" title="Message delivered to device">DELIVERED ✓✓</td>`;
+      } else {
+        statusCell = `<td class="status-${e.status}">${e.status}</td>`;
+      }
+      return `<tr${e.isDiscord ? ' class="discord-log-row"' : ""}><td>${e.isDiscord ? "Discord webhook" : e.name}</td>${statusCell}<td>${fmtTime(e.timestamp)}</td>${actionCell}</tr>`;
+    }).join("");
+  }
+}
+
+function fmtDuration(startedAt, finishedAt) {
+  if (!startedAt || !finishedAt) return "—";
+  const s = Math.round((new Date(finishedAt) - new Date(startedAt)) / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), r = s % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+}
+
+function renderHistory(runs) {
+  historyRuns = runs || [];
+  const panel = document.getElementById("historyPanel");
+  const list  = document.getElementById("historyList");
+  if (!runs || runs.length === 0) {
+    panel.style.display = "none";
+    return;
+  }
+  panel.style.display = "";
+  list.innerHTML = `
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Broadcast name</th>
+          <th>Type</th>
+          <th>Groups</th>
+          <th>Sent</th>
+          <th>Delivered</th>
+          <th>Read</th>
+          <th>Failed</th>
+          <th>Started</th>
+          <th>Duration</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${runs.map((r) => {
+          const sentPct  = r.total ? Math.round((r.sentCount      / r.total) * 100) : 0;
+          const delPct   = r.total ? Math.round((r.deliveredCount / r.total) * 100) : 0;
+          const readPct  = r.total ? Math.round((r.readCount      / r.total) * 100) : 0;
+          const failPct  = r.total ? Math.round((r.failedCount    / r.total) * 100) : 0;
+          const label    = r.label || r.messagePreview || "—";
+          const msgTip   = escHtml(r.messagePreview);
+          const delCount = r.deliveredCount || 0;
+          const rdCount  = r.readCount || 0;
+          return `
+          <tr data-id="${r.id}">
+            <td>
+              <div class="ht-name" title="${msgTip}">${escHtml(label)}
+                <small>${msgTip}</small>
+              </div>
+            </td>
+            <td><span class="badge ${r.testOnly ? "badge-test" : "badge-all"}">${r.testOnly ? "TEST" : "ALL"}</span></td>
+            <td class="ht-stat"><span class="ht-n" style="color:var(--dim)">${r.total}</span></td>
+            <td class="ht-stat ht-sent">
+              <span class="ht-n">${r.sentCount}</span><span class="ht-pct">${sentPct}%</span>
+            </td>
+            <td class="ht-stat ht-delivered">
+              <span class="ht-n">${delCount}</span><span class="ht-pct">${delPct}%</span>
+            </td>
+            <td class="ht-stat ht-read">
+              <span class="ht-n">${rdCount}</span><span class="ht-pct">${readPct}%</span>
+            </td>
+            <td class="ht-stat ${r.failedCount > 0 ? "ht-failed-nonzero" : "ht-failed-zero"}">
+              <span class="ht-n">${r.failedCount}</span><span class="ht-pct">${failPct}%</span>
+            </td>
+            <td class="ht-date">${fmtDate(r.startedAt)}</td>
+            <td class="ht-dur">${fmtDuration(r.startedAt, r.finishedAt)}</td>
+            <td style="white-space:nowrap;display:flex;gap:10px;align-items:center">
+              <a href="/api/history/${r.id}/report.csv" download style="font-family:var(--mono);font-size:11.5px;color:var(--accent);text-decoration:none" title="Download CSV">CSV</a>
+              <button class="btn-resend" data-resend="${r.id}" title="Load this broadcast into Compose">↩ Resend</button>
+            </td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>`;
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+async function viewHistoryRun(id) {
+  viewingHistoryId = id;
+  const viewing = document.getElementById("logViewingBanner");
+  viewing.style.display = "block";
+  try {
+    const res = await fetch(`/api/history/${id}/log`);
+    const run = await res.json();
+    renderLogRows(run.log);
+    document.getElementById("reportLink").href = `/api/history/${id}/report.csv`;
+  } catch (e) { /* ignore */ }
+}
+
+function viewCurrentRun() {
+  viewingHistoryId = null;
+  document.getElementById("logViewingBanner").style.display = "none";
+  document.getElementById("reportLink").href = "/api/report.csv";
+}
+
+document.getElementById("backToCurrentBtn").addEventListener("click", viewCurrentRun);
+
+document.getElementById("historyList").addEventListener("click", (ev) => {
+  // Resend button
+  const resendBtn = ev.target.closest("[data-resend]");
+  if (resendBtn) { resendBroadcast(resendBtn.dataset.resend); return; }
+  // CSV link — let it pass through
+  if (ev.target.closest("a")) return;
+  const row = ev.target.closest("tr[data-id]");
+  if (!row) return;
+  viewHistoryRun(row.dataset.id);
+});
+
+async function pollHistory() {
+  try {
+    const res = await fetch("/api/history");
+    const runs = await res.json();
+    renderHistory(runs);
+  } catch (e) { /* ignore */ }
+}
+
+// ---- Schedule queue UI ----
+function fmtCountdown(fireAt) {
+  const ms = new Date(fireAt) - Date.now();
+  if (ms <= 0) return "firing soon";
+  const totalMin = Math.floor(ms / 60000);
+  if (totalMin < 1) return "< 1m";
+  if (totalMin < 60) return `in ${totalMin}m`;
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  if (h < 24) return m ? `in ${h}h ${m}m` : `in ${h}h`;
+  const d = Math.floor(h / 24), rh = h % 24;
+  return rh ? `in ${d}d ${rh}h` : `in ${d}d`;
+}
+
+function renderSchedules(entries, highlightId) {
+  const panel = document.getElementById("scheduledPanel");
+  const list  = document.getElementById("scheduledList");
+  if (!entries || entries.length === 0) {
+    panel.style.display = "none";
+    return;
+  }
+  panel.style.display = "";
+  list.innerHTML = `
+    <table class="sched-table">
+      <thead>
+        <tr>
+          <th>Broadcast name</th>
+          <th>Type</th>
+          <th>Scheduled for</th>
+          <th>In</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${entries.map((e) => {
+          const label   = escHtml(e.label || e.messagePreview || "—");
+          const preview = escHtml(e.messagePreview || "");
+          return `
+        <tr class="${e.id === highlightId ? "sched-row-new" : ""}" data-sched-id="${e.id}">
+          <td>
+            <div class="sched-name" title="${preview}">${label}
+              <small>${preview}</small>
+            </div>
+          </td>
+          <td><span class="badge ${e.testOnly ? "badge-test" : "badge-all"}">${e.testOnly ? "TEST" : "ALL"}</span></td>
+          <td class="sched-datetime">${new Date(e.fireAt).toLocaleString()}</td>
+          <td class="sched-countdown" data-fire-at="${e.fireAt}">${fmtCountdown(e.fireAt)}</td>
+          <td><button class="btn-cancel-sched" data-sched-id="${e.id}">Cancel</button></td>
+        </tr>`;
+        }).join("")}
+      </tbody>
+    </table>`;
+}
+
+// Tick countdowns every 60 s without re-fetching
+setInterval(() => {
+  document.querySelectorAll(".sched-countdown[data-fire-at]").forEach((el) => {
+    el.textContent = fmtCountdown(el.dataset.fireAt);
+  });
+}, 60000);
+
+async function fetchSchedules(highlightId) {
+  try {
+    const res = await fetch("/api/schedules");
+    const entries = await res.json();
+    renderSchedules(entries, highlightId);
+    if (highlightId) {
+      const panel = document.getElementById("scheduledPanel");
+      if (panel && panel.style.display !== "none") {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function tickClock() {
+  document.getElementById("clock").textContent = new Date().toLocaleString();
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+function updateSchedMin() {
+  // Ceil to the next full minute so the current (partially-elapsed) minute is blocked.
+  const next = new Date();
+  next.setSeconds(0, 0);
+  next.setMinutes(next.getMinutes() + 1);
+  const pad = n => String(n).padStart(2, "0");
+  scheduleAtEl.min =
+    `${next.getFullYear()}-${pad(next.getMonth()+1)}-${pad(next.getDate())}` +
+    `T${pad(next.getHours())}:${pad(next.getMinutes())}`;
+}
+// Run immediately, then re-align to the next minute boundary so lag never exceeds ~1 s.
+updateSchedMin();
+setTimeout(function alignSchedMin() {
+  updateSchedMin();
+  setInterval(updateSchedMin, 60000);
+}, 60000 - (Date.now() % 60000));
+
+async function poll() {
+  try {
+    const res = await fetch("/api/status");
+    const job = await res.json();
+    render(job);
+    if (!viewingHistoryId) {
+      renderLogRows(job.log, true); // true = show Retry/Skip on PENDING entries
+    }
+  } catch (e) { /* ignore */ }
+  setTimeout(poll, 1500);
+}
+
+// Refresh history and schedule queue every 3 s
+setInterval(() => { pollHistory(); fetchSchedules(); }, 3000);
+pollHistory();
+fetchSchedules();
+poll();
+</script>
+</body>
+</html>
