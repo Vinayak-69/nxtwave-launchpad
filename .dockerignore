@@ -1,0 +1,6 @@
+node_modules
+.git
+attached_assets
+screenshots
+zipFile.zip
+public/uploads

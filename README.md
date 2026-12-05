@@ -3,7 +3,30 @@
 A small dashboard for sending a WhatsApp broadcast to the NxtWave Launchpad
 college groups via Whapi.cloud, with live progress and a downloadable report.
 
-## Deploy free, 24/7 (Render + Neon + UptimeRobot)
+## Deploy free, 24/7 on Northflank (recommended)
+
+Northflank's free **Sandbox** plan runs 2 services that never sleep (a card
+is required for verification only).
+
+1. **Database:** in Neon, open a project → **Databases → New database**
+   `launchpad` → copy its connection string. The app creates its table itself.
+2. **Northflank:** sign up with GitHub at https://northflank.com and add a card.
+   Create a project (region **Asia South – Delhi**), then
+   **Create new → Service → Combined service**:
+   - Repository `Vinayak-69/nxtwave-launchpad`, branch `main`
+   - Build type **Dockerfile** (`/Dockerfile`)
+   - Port **5000**, protocol HTTP, **Public** ✔
+   - Environment → **Runtime variables** (mark as secret):
+     `DATABASE_URL`, `WHAPI_TOKEN`, `DASHBOARD_PASSWORD`
+   - Health check (optional): HTTP `/healthz` on port 5000
+3. Click **Create service**. The public URL appears on the service page.
+4. Whapi channel settings → webhook URL:
+   `https://<your-northflank-url>/api/webhook/whapi`
+5. Open the dashboard, log in, and paste the Discord webhook under **Settings**.
+
+Pushes to `main` rebuild and redeploy automatically (CI is on by default).
+
+## Alternative: Render + Neon + UptimeRobot
 
 1. **Database (Neon, free):** sign in at https://neon.tech with GitHub →
    create a project (region: Singapore) → copy the **connection string**
