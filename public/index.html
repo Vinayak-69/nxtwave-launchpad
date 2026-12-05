@@ -928,7 +928,7 @@ document.getElementById("csvScheduleAllBtn").addEventListener("click", async () 
   const res = await fetch("/api/schedule-bulk", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ entries: validRows.map(r => ({ label: r.label, message: r.message, fireAt: r.fireAt })) }),
+    body: JSON.stringify({ entries: validRows.map(r => ({ label: r.label, message: r.message, fireAt: r.fireAt, sendTo: currentSendTo })) }),
   });
   const data = await res.json();
   btn.disabled = false;
@@ -1103,6 +1103,11 @@ function renderLogRows(log, showActions) {
         actionCell = `<td><div class="action-btns">
           <button class="btn-retry" data-group-id="${e.groupId}" data-group-name="${e.name.replace(/"/g,'&quot;')}">Retry</button>
           <button class="btn-skip"  data-group-id="${e.groupId}" data-group-name="${e.name.replace(/"/g,'&quot;')}">Skip</button>
+        </div></td>`;
+      } else if (showActions && e.status === "FAILED") {
+        statusCell = `<td class="status-FAILED">FAILED</td>`;
+        actionCell = `<td><div class="action-btns">
+          <button class="btn-retry" data-group-id="${e.groupId}" data-group-name="${e.name.replace(/"/g,'&quot;')}">Retry</button>
         </div></td>`;
       } else if (e.status === "READ") {
         statusCell = `<td class="status-READ" title="Message read by recipient">READ 👁</td>`;
@@ -1338,7 +1343,9 @@ async function poll() {
     const job = await res.json();
     render(job);
     if (!viewingHistoryId) {
-      renderLogRows(job.log, true); // true = show Retry/Skip on PENDING entries
+      // Retry/Skip only once the run has stopped — mid-run the in-flight group is PENDING
+      // and the server rejects retries anyway.
+      renderLogRows(job.log, !job.running);
     }
   } catch (e) { /* ignore */ }
   setTimeout(poll, 1500);

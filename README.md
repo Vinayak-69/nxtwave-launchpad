@@ -14,6 +14,11 @@ college groups via Whapi.cloud, with live progress and a downloadable report.
    - Value: your Whapi.cloud bearer token
    Do **not** paste the token into any file — the app reads it from this
    environment variable only.
+
+   Strongly recommended: also add `DASHBOARD_PASSWORD`. When it's set, the
+   dashboard and API ask for a login (any username, this password), so
+   nobody who finds the URL can broadcast to all the groups. The Whapi
+   webhook endpoint stays open.
 3. Click **Run**. Replit will run `npm install` then `npm start`
    automatically (from `package.json`).
 4. Open the webview URL Replit gives you — that's your dashboard.
@@ -35,6 +40,15 @@ college groups via Whapi.cloud, with live progress and a downloadable report.
 - If the run is interrupted (stopped, or the Repl restarts), **Resume last
   run** picks up exactly where it left off — already-sent groups are never
   re-sent.
+- Once a run has stopped, **FAILED** groups (and a failed Discord post) get a
+  **Retry** button; stuck **PENDING** groups get **Retry** / **Skip**.
+- Discord: messages over 2000 characters are split into several posts, the
+  image is attached to the first one, and WhatsApp `*bold*` / `~strike~`
+  become Discord `**bold**` / `~~strike~~`.
+- Scheduled broadcasts survive restarts/redeploys. One that came due while
+  the server was down is sent on startup if it is less than 30 minutes late,
+  otherwise it is dropped (and logged) rather than sent hours late.
+- Uploaded images are backed up in Postgres, so they survive redeploys too.
 - **Download report (CSV)** exports the full send log (group, status,
   timestamp, raw API response) once a run finishes.
 
