@@ -1,0 +1,20 @@
+# Render Blueprint — free 24/7 hosting for the broadcast console.
+# Render: New → Blueprint → pick this repo. It will ask for the secrets below.
+services:
+  - type: web
+    name: launchpad-broadcast
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL # Neon connection string (free Postgres)
+        sync: false
+      - key: WHAPI_TOKEN
+        sync: false
+      - key: DASHBOARD_PASSWORD
+        sync: false

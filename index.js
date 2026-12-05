@@ -13,7 +13,7 @@ app.use(express.json());
 // because Whapi can't send credentials.
 const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || "";
 app.use((req, res, next) => {
-  if (!DASHBOARD_PASSWORD || req.path === "/api/webhook/whapi") return next();
+  if (!DASHBOARD_PASSWORD || req.path === "/api/webhook/whapi" || req.path === "/healthz") return next();
   const [scheme, encoded] = (req.headers.authorization || "").split(" ");
   if (scheme === "Basic" && encoded) {
     const pass = Buffer.from(encoded, "base64").toString().split(":").slice(1).join(":");
@@ -139,6 +139,17 @@ let job = {
 let wasInterrupted = false; // set in init()
 
 async function init() {
+  // Create the storage table on a fresh database (e.g. a new Neon/Render DB)
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_data (
+      key TEXT PRIMARY KEY,
+      value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )`);
+  } catch (e) {
+    console.error("[DB] Could not create app_data table — is DATABASE_URL set?", e.message);
+  }
+
   // Load all persistent data from PostgreSQL
   const savedState = await dbGet("state", null);
   if (savedState) {
@@ -558,6 +569,11 @@ async function runJob() {
 
 app.get("/api/groups", (req, res) => {
   res.json(loadGroups());
+});
+
+// Open health check for the host and uptime pinger (reveals nothing sensitive)
+app.get("/healthz", (req, res) => {
+  res.json({ ok: true, running: job.running });
 });
 
 app.get("/api/status", (req, res) => {
