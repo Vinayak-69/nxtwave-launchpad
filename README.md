@@ -3,6 +3,31 @@
 A small dashboard for sending a WhatsApp broadcast to the NxtWave Launchpad
 college groups via Whapi.cloud, with live progress and a downloadable report.
 
+## Deploy free, 24/7 (Render + Neon + UptimeRobot)
+
+1. **Database (Neon, free):** sign in at https://neon.tech with GitHub →
+   create a project (region: Singapore) → copy the **connection string**
+   (`postgresql://...?sslmode=require`). The app creates its table itself.
+2. **App (Render, free):** sign in at https://render.com with GitHub →
+   **New → Blueprint** → pick this repo. `render.yaml` sets everything up;
+   fill in the three secrets it asks for:
+   - `DATABASE_URL` — the Neon connection string
+   - `WHAPI_TOKEN` — your Whapi.cloud token
+   - `DASHBOARD_PASSWORD` — the dashboard login password
+   Click **Apply**. Your link is `https://launchpad-broadcast.onrender.com`
+   (or similar — shown on the service page).
+3. **Keep it awake (UptimeRobot, free):** Render's free tier sleeps after
+   15 min without traffic, which would stop scheduled broadcasts. At
+   https://uptimerobot.com add an **HTTP(s)** monitor for
+   `https://<your-app>.onrender.com/healthz` every **5 minutes**.
+4. **Whapi webhook:** in the Whapi channel settings, set the webhook URL to
+   `https://<your-app>.onrender.com/api/webhook/whapi` (for delivered/read stats).
+5. Open the dashboard, log in, and re-enter the Discord webhook under
+   **Settings** (settings and history live in the database, so a new
+   database starts empty).
+
+Every push to `main` redeploys automatically.
+
 ## Deploy on Replit
 
 1. Create a new Replit → **Import from GitHub** (if you push this folder to
